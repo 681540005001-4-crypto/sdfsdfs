@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard ผู้บริโภค</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 1.5rem;
+        }
+        .table-container {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+            white-space: nowrap;
+        }
+        thead th {
+            background-color: #f9fafb;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">แดชบอร์ดข้อมูลผู้บริโภค</h1>
+        <p class="text-gray-500 mt-2">ภาพรวมข้อมูลพฤติกรรมผู้บริโภค</p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 mb-8">
+        <div class="card">
+            <h2 class="text-lg font-semibold text-gray-700 mb-2">จำนวนผู้ใช้งานทั้งหมด</h2>
+            <div id="userCount" class="text-4xl font-bold text-indigo-600">--</div>
+        </div>
+        <div class="card">
+            <h2 class="text-lg font-semibold text-gray-700 mb-2">ความพึงพอใจเฉลี่ย</h2>
+            <div id="satisfactionScore" class="text-4xl font-bold text-indigo-600">--</div>
+        </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card mb-8">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">จำนวนผู้ใช้งานในแต่ละแพลตฟอร์ม</h2>
+        <canvas id="platformChart"></canvas>
+    </div>
+
+    <!-- Filter and Table -->
+    <div class="card">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">ข้อมูลผู้บริโภคทั้งหมด</h2>
+        <div class="mb-4">
+            <input type="text" id="filterInput" placeholder="กรองข้อมูล..." class="w-full md:w-1/3 px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="table-container">
+            <table id="dataTable">
+                <thead>
+                    <tr>
+                        <th class="cursor-pointer">ID</th>
+                        <th class="cursor-pointer">อายุ</th>
+                        <th class="cursor-pointer">เพศ</th>
+                        <th class="cursor-pointer">ระดับรายได้</th>
+                        <th class="cursor-pointer">การศึกษา</th>
+                        <th class="cursor-pointer">สถานที่</th>
+                        <th class="cursor-pointer">ความถี่</th>
+                        <th class="cursor-pointer">แพลตฟอร์ม</th>
+                        <th class="cursor-pointer">ค่าใช้จ่ายเฉลี่ย</th>
+                        <th class="cursor-pointer">วิธีการชำระเงิน</th>
+                        <th class="cursor-pointer">หมวดหมู่สินค้า</th>
+                        <th class="cursor-pointer">ความพึงพอใจ</th>
+                        <th class="cursor-pointer">โอกาสแนะนำ</th>
+                        <th class="cursor-pointer">วันที่ซื้อล่าสุด</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- Table rows will be inserted here by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const data = `customer_id,age,gender,income_level,education,location,shopping_frequency,preferred_platform,avg_spending,payment_method,product_category,satisfaction_score,recommendation_likelihood,last_purchase_days
+1,28,Female,Medium,Bachelor,Bangkok,Weekly,Shopee,2500,Credit Card,Fashion,4.2,8,5
+2,34,Male,High,Master,Chiang Mai,Monthly,Lazada,5800,Bank Transfer,Electronics,3.8,7,12
+3,22,Female,Low,High School,Nonthaburi,Daily,Facebook Shop,800,E-Wallet,Beauty,4.5,9,2
+4,45,Male,High,Bachelor,Phuket,Weekly,Shopee,3200,Credit Card,Home & Garden,4.0,8,8
+5,31,Female,Medium,Master,Bangkok,Bi-weekly,Amazon,4100,Credit Card,Books,4.3,9,4
+6,26,Male,Low,Bachelor,Chon Buri,Weekly,Lazada,1800,E-Wallet,Sports,3.9,7,6
+7,38,Female,High,Master,Bangkok,Monthly,JD Central,6200,Bank Transfer,Electronics,4.1,8,15
+8,29,Male,Medium,Bachelor,Khon Kaen,Weekly,Shopee,2800,E-Wallet,Fashion,4.4,9,3
+9,33,Female,Medium,Bachelor,Rayong,Bi-weekly,Lazada,3500,Credit Card,Health,4.0,8,7
+10,27,Male,High,Master,Bangkok,Daily,Shopee,1200,E-Wallet,Food,4.6,10,1
+11,41,Female,Medium,Bachelor,Nakhon Ratchasima,Monthly,Facebook Shop,2900,Bank Transfer,Home & Garden,3.7,6,18
+12,25,Male,Low,High School,Samut Prakan,Weekly,Lazada,1500,Credit Card,Sports,3.9,7,6
+13,36,Female,High,Master,Bangkok,Monthly,JD Central,5100,E-Wallet,Beauty,4.2,8,14
+14,30,Male,Medium,Bachelor,Chiang Mai,Weekly,Shopee,2200,Bank Transfer,Fashion,4.5,9,3
+15,24,Female,Low,High School,Khon Kaen,Bi-weekly,Lazada,1900,Credit Card,Books,4.1,7,5
+16,42,Male,High,PhD,Bangkok,Monthly,Amazon,7500,Bank Transfer,Electronics,4.8,10,20
+17,29,Female,Medium,Bachelor,Phuket,Weekly,Shopee,2800,E-Wallet,Health,4.3,9,4
+18,35,Male,High,Master,Chon Buri,Daily,Lazada,3400,Credit Card,Food,4.6,9,1
+19,27,Female,Low,High School,Rayong,Weekly,Shopee,1300,Bank Transfer,Sports,3.6,6,8
+20,31,Male,Medium,Bachelor,Nakhon Ratchasima,Monthly,JD Central,4200,E-Wallet,Beauty,4.0,7,16`;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const parsedData = parseCSV(data);
+        const headers = parsedData.headers;
+        const rows = parsedData.rows;
+
+        // Display summary cards
+        displaySummary(rows);
+
+        // Display chart
+        createPlatformChart(rows);
+
+        // Display table and set up filtering
+        const tableBody = document.getElementById('tableBody');
+        const filterInput = document.getElementById('filterInput');
+        const tableHeaders = document.querySelectorAll('#dataTable th');
+        let currentSortColumn = null;
+        let isAscending = true;
+
+        function renderTable(dataToRender) {
+            tableBody.innerHTML = '';
+            dataToRender.forEach(row => {
+                const tr = document.createElement('tr');
+                headers.forEach(header => {
+                    const td = document.createElement('td');
+                    td.textContent = row[header];
+                    tr.appendChild(td);
+                });
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function filterTable() {
+            const filterValue = filterInput.value.toLowerCase();
+            const filteredData = rows.filter(row =>
+                Object.values(row).some(value =>
+                    String(value).toLowerCase().includes(filterValue)
+                )
+            );
+            renderTable(filteredData);
+        }
+
+        function sortTable(columnIndex) {
+            const header = headers[columnIndex];
+            if (currentSortColumn === header) {
+                isAscending = !isAscending;
+            } else {
+                currentSortColumn = header;
+                isAscending = true;
+            }
+
+            const sortedData = [...rows].sort((a, b) => {
+                const valA = a[header];
+                const valB = b[header];
+                if (typeof valA === 'number' && typeof valB === 'number') {
+                    return isAscending ? valA - valB : valB - valA;
+                } else {
+                    const comparison = String(valA).localeCompare(String(valB));
+                    return isAscending ? comparison : -comparison;
+                }
+            });
+            renderTable(sortedData);
+        }
+
+        filterInput.addEventListener('keyup', filterTable);
+        
+        tableHeaders.forEach((header, index) => {
+            header.addEventListener('click', () => sortTable(index));
+        });
+
+        // Initial render
+        renderTable(rows);
+    });
+
+    function parseCSV(csvString) {
+        const lines = csvString.trim().split('\n');
+        const headers = lines[0].split(',').map(h => h.trim());
+        const rows = lines.slice(1).map(line => {
+            const values = line.split(',').map(v => {
+                const trimmedValue = v.trim();
+                return isNaN(Number(trimmedValue)) ? trimmedValue : Number(trimmedValue);
+            });
+            const rowObject = {};
+            headers.forEach((header, index) => {
+                rowObject[header] = values[index];
+            });
+            return rowObject;
+        });
+        return { headers, rows };
+    }
+
+    function displaySummary(rows) {
+        const userCount = rows.length;
+        const totalSatisfaction = rows.reduce((sum, row) => sum + row.satisfaction_score, 0);
+        const avgSatisfaction = (totalSatisfaction / userCount).toFixed(2);
+
+        document.getElementById('userCount').textContent = userCount;
+        document.getElementById('satisfactionScore').textContent = avgSatisfaction;
+    }
+
+    function createPlatformChart(rows) {
+        const platformCounts = rows.reduce((acc, row) => {
+            const platform = row.preferred_platform;
+            acc[platform] = (acc[platform] || 0) + 1;
+            return acc;
+        }, {});
+
+        const labels = Object.keys(platformCounts);
+        const data = Object.values(platformCounts);
+        
+        const ctx = document.getElementById('platformChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'จำนวนผู้ใช้งาน',
+                    data: data,
+                    backgroundColor: [
+                        'rgba(75, 192, 192, 0.6)',
+                        'rgba(153, 102, 255, 0.6)',
+                        'rgba(255, 159, 64, 0.6)',
+                        'rgba(255, 99, 132, 0.6)',
+                        'rgba(54, 162, 235, 0.6)',
+                        'rgba(201, 203, 207, 0.6)'
+                    ],
+                    borderColor: [
+                        'rgba(75, 192, 192, 1)',
+                        'rgba(153, 102, 255, 1)',
+                        'rgba(255, 159, 64, 1)',
+                        'rgba(255, 99, 132, 1)',
+                        'rgba(54, 162, 235, 1)',
+                        'rgba(201, 203, 207, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
